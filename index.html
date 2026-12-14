@@ -200,6 +200,16 @@ function loveMap(){
   return {c,m};
 }
 
+let renderQueued=false;
+function queueRender(){
+  if(renderQueued)return;
+  renderQueued=true;
+  requestAnimationFrame(()=>{
+    renderQueued=false;
+    render();
+  });
+}
+
 function render(){
   const all=allItems(),{c:loves,m:mine}=loveMap();
   const grid=document.getElementById("grid");
@@ -209,6 +219,8 @@ function render(){
     const card=el("div","box card");
     const img=el("img");
     img.alt="drawing by "+d.name;
+    img.loading="lazy";
+    img.decoding="async";
     if(okImg(d.img))img.src=d.img;
     card.appendChild(img);
     const m=el("div","meta"),l=el("div");
@@ -275,7 +287,7 @@ async function toggleLove(id){
 }
 
 function encode(){
-  for(const q of [.6,.4,.25]){
+  for(const q of [.5,.32,.2]){
     const u=cv.toDataURL("image/webp",q);
     if(!u.startsWith("data:image/webp"))return cv.toDataURL("image/png");
     if(u.length<=MAX_IMG)return u;
@@ -292,6 +304,20 @@ document.getElementById("post").onclick=async()=>{
   const item={id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),img,name,at:Date.now()};
   const btn=document.getElementById("post");
   btn.disabled=true;
+
+  // Show the new card immediately while Firestore saves it.
+  const previousDoc=docs.find(d=>d.id===uid);
+  const previousItems=previousDoc?(previousDoc.items||[]).slice():[];
+  const optimisticItems=[...previousItems,item];
+  if(previousDoc){
+    docs=docs.map(d=>d.id===uid?{...d,items:optimisticItems}:d);
+  }else{
+    docs=[...docs,{id:uid,items:optimisticItems}];
+  }
+  blank();hist=[];dirty=false;
+  queueRender();
+  msg("Posting…");
+
   try{
     const ref=db.collection("drawings").doc(uid);
     await db.runTransaction(async tx=>{
@@ -300,10 +326,16 @@ document.getElementById("post").onclick=async()=>{
       if(items.length>=MAX_ITEMS)throw new Error("WALL_LIMIT");
       tx.set(ref,{items:[...items,item]});
     });
-    blank();hist=[];dirty=false;
     msg("Posted! Your drawing is now on the wall 🎉");
   }catch(e){
-    msg(e.message==="WALL_LIMIT"?"You've used all "+MAX_ITEMS+" of your wall spots.":"Couldn't post. Check your Firebase setup and try again.");
+    // Restore the last confirmed state if the save fails.
+    if(previousDoc){
+      docs=docs.map(d=>d.id===uid?{...d,items:previousItems}:d);
+    }else{
+      docs=docs.filter(d=>d.id!==uid);
+    }
+    queueRender();
+    msg(e.message==="WALL_LIMIT"?"You've used all "+MAX_ITEMS+" of your wall spots.":"Couldn't post. Check your connection and try again.");
   }
   btn.disabled=false;
 };
@@ -312,17 +344,24 @@ async function startWall(){
   try{
     if(!firebase.apps.length)firebase.initializeApp(firebaseConfig);
     db=firebase.firestore();
+    // Cache previously fetched documents locally when supported.
+    // This can make repeat visits faster; first-time downloads are unchanged.
+    try{
+      await db.enablePersistence({synchronizeTabs:true});
+    }catch(cacheError){
+      console.info("Firestore offline cache unavailable in this browser.",cacheError.code||cacheError);
+    }
     const result=await firebase.auth().signInAnonymously();
     uid=result.user.uid;
 
     db.collection("drawings").onSnapshot(s=>{
       docs=s.docs.map(x=>({id:x.id,...x.data()}));
-      render();
+      queueRender();
     },e=>msg("Couldn't load drawings. Check Firestore security rules."));
 
     db.collection("loves").onSnapshot(s=>{
       loveDocs=s.docs.map(x=>({id:x.id,...x.data()}));
-      render();
+      queueRender();
     },e=>msg("Couldn't load hearts. Check Firestore security rules."));
 
     msg("Connected! Draw something and post it.");
