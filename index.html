@@ -60,6 +60,13 @@ h2{font-size:26px;margin:0 0 14px}
 .heart:active{transform:scale(.9)}
 .del{background:none;border:0;cursor:pointer;font-size:12px;color:var(--ink);text-decoration:underline;padding:0}
 .empty{text-align:center;padding:30px;font-weight:700}
+
+.pagination{display:flex;justify-content:center;align-items:center;flex-wrap:wrap;gap:8px;margin:24px 0 8px}
+.page-btn{min-width:42px;padding:8px 12px;border:3px solid var(--ink);border-radius:10px;background:var(--card);color:var(--ink);font:inherit;font-weight:700;cursor:pointer;box-shadow:3px 3px 0 var(--shadow)}
+.page-btn.active{background:var(--teal);color:#1d1a2b}
+.page-btn:disabled{opacity:.4;cursor:not-allowed}
+.page-info{width:100%;text-align:center;font-size:13px;opacity:.75;margin-top:4px}
+
 footer{text-align:center;margin-top:40px;font-size:13px;opacity:.8}
 </style>
 </head>
@@ -92,6 +99,7 @@ footer{text-align:center;margin-top:40px;font-size:13px;opacity:.8}
 <section>
   <h2>The Wall</h2>
   <div class="grid" id="grid"></div>
+  <nav class="pagination" id="pagination" aria-label="Wall pages"></nav>
   <div class="empty" id="empty">The wall is empty... be the first to draw!</div>
 </section>
 <footer>made for fun &middot; be kind, keep it friendly</footer>
@@ -170,6 +178,8 @@ document.getElementById("clear").onclick=()=>{
 
 const msg=t=>{document.getElementById("msg").textContent=t};
 let db=null,uid=null,docs=[],loveDocs=[];
+const PAGE_SIZE=12;
+let currentPage=1;
 const MAX_ITEMS=4,MAX_IMG=58000;
 function ago(t){
   const s=Math.max(1,(Date.now()-t)/1000|0);
@@ -213,9 +223,18 @@ function queueRender(){
 function render(){
   const all=allItems(),{c:loves,m:mine}=loveMap();
   const grid=document.getElementById("grid");
+  const pagination=document.getElementById("pagination");
+  const empty=document.getElementById("empty");
+
+  const totalPages=Math.max(1,Math.ceil(all.length/PAGE_SIZE));
+  currentPage=Math.min(Math.max(1,currentPage),totalPages);
+  const start=(currentPage-1)*PAGE_SIZE;
+  const visibleItems=all.slice(start,start+PAGE_SIZE);
+
   grid.textContent="";
-  document.getElementById("empty").style.display=all.length?"none":"block";
-  all.forEach(d=>{
+  empty.style.display=all.length?"none":"block";
+
+  visibleItems.forEach(d=>{
     const card=el("div","box card");
     const img=el("img");
     img.alt="drawing by "+d.name;
@@ -238,6 +257,44 @@ function render(){
     }
     m.appendChild(r);card.appendChild(m);grid.appendChild(card);
   });
+
+  // Build page controls only when more than one page exists.
+  pagination.textContent="";
+  if(all.length>PAGE_SIZE){
+    const addPageButton=(label,page,active=false,disabled=false)=>{
+      const b=el("button","page-btn"+(active?" active":""),label);
+      b.type="button";
+      b.disabled=disabled;
+      if(active)b.setAttribute("aria-current","page");
+      b.onclick=()=>{
+        currentPage=page;
+        render();
+        document.getElementById("grid").scrollIntoView({behavior:"smooth",block:"start"});
+      };
+      pagination.appendChild(b);
+    };
+
+    addPageButton("←",currentPage-1,false,currentPage===1);
+
+    // Show a compact range of page numbers around the current page.
+    let first=Math.max(1,currentPage-2);
+    let last=Math.min(totalPages,first+4);
+    first=Math.max(1,last-4);
+    if(first>1){
+      addPageButton("1",1,false,false);
+      if(first>2)pagination.appendChild(el("span",null,"…"));
+    }
+    for(let p=first;p<=last;p++)addPageButton(String(p),p,p===currentPage,false);
+    if(last<totalPages){
+      if(last<totalPages-1)pagination.appendChild(el("span",null,"…"));
+      addPageButton(String(totalPages),totalPages,false,false);
+    }
+    addPageButton("→",currentPage+1,false,currentPage===totalPages);
+
+    const info=el("div","page-info",
+      "Showing "+(start+1)+"–"+Math.min(start+PAGE_SIZE,all.length)+" of "+all.length+" drawings");
+    pagination.appendChild(info);
+  }
 
   const hero=all.find(d=>d.maker),hb=document.getElementById("heroBox"),hs=document.getElementById("hero");
   hb.textContent="";hs.classList.toggle("show",!!hero);
@@ -302,6 +359,7 @@ document.getElementById("post").onclick=async()=>{
   if(!db||!uid){msg("Connecting to the wall. Please wait a moment and try again.");return;}
   const name=(document.getElementById("nick").value.trim()||"stranger").slice(0,16);
   const item={id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),img,name,at:Date.now()};
+  currentPage=1;
   const btn=document.getElementById("post");
   btn.disabled=true;
 
