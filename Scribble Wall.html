@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Scribble Wall</title>
+<meta name="claude:search" content="A playful retro drawing wall. Visitors sketch on a small canvas with a pen, eraser and colors, post their doodle to a shared wall, and tap a heart on other people's drawings. No accounts. Looks like a sticker-style 90s sketchbook.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link href="https://fonts.googleapis.com/css2?family=Bungee&family=DM+Sans:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#fff1cf;--card:#fffaf0;--ink:#1d1a2b;--coral:#ff5a5f;--sun:#ffd23f;--teal:#2ec4b6;--violet:#7b5cff;--shadow:#1d1a2b;
+ box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#1b1830;--card:#2a2547;--ink:#fff1cf;--shadow:#000}}
+:root[data-theme="dark"]{--bg:#1b1830;--card:#2a2547;--ink:#fff1cf;--shadow:#000}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"DM Sans",system-ui,sans-serif;font-weight:500;
+ background-image:radial-gradient(var(--ink) 1px,transparent 1.5px);background-size:22px 22px;background-position:0 0}
+body::before{content:"";position:fixed;inset:0;background:var(--bg);opacity:.9;z-index:-1}
+h1,h2,.btn,.badge{font-family:Bungee,Impact,system-ui,sans-serif;font-weight:400}
+.wrap{max-width:1000px;margin:0 auto;padding:20px 16px 60px}
+header{text-align:center;margin:10px 0 24px}
+h1{font-size:clamp(34px,8vw,64px);margin:0;line-height:1;color:var(--coral);text-shadow:3px 3px 0 var(--ink),6px 6px 0 var(--sun)}
+.sub{margin:18px auto 0;max-width:460px;font-size:16px}
+.box{background:var(--card);border:3px solid var(--ink);border-radius:18px;box-shadow:6px 6px 0 var(--shadow);padding:16px}
+.studio{display:grid;gap:16px;grid-template-columns:1fr;margin-bottom:34px}
+@media(min-width:760px){.studio{grid-template-columns:auto 1fr;align-items:start}}
+.canvas-box{width:100%;max-width:520px;margin:0 auto}
+canvas{display:block;width:100%;aspect-ratio:4/3;background:#fff;border:3px solid var(--ink);border-radius:10px;touch-action:none;cursor:crosshair}
+.tools{display:flex;flex-direction:column;gap:14px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.lbl{font-family:Bungee,Impact,sans-serif;font-size:12px;letter-spacing:.5px;width:100%}
+.sw{width:34px;height:34px;border-radius:50%;border:3px solid var(--ink);cursor:pointer;padding:0}
+.sw.on{outline:3px solid var(--ink);outline-offset:2px;transform:scale(1.1)}
+.btn{border:3px solid var(--ink);background:var(--sun);color:#1d1a2b;border-radius:12px;padding:9px 14px;font-size:14px;cursor:pointer;box-shadow:3px 3px 0 var(--shadow);transition:transform .08s,box-shadow .08s}
+.btn:hover{transform:translate(-1px,-1px);box-shadow:4px 4px 0 var(--shadow)}
+.btn:active{transform:translate(3px,3px);box-shadow:0 0 0 var(--shadow)}
+.btn.on{background:var(--teal)}
+.btn.big{background:var(--coral);font-size:17px;padding:12px 20px;color:#fff}
+.btn[disabled]{opacity:.5;cursor:not-allowed}
+.size{display:flex;align-items:center;justify-content:center;width:44px;height:44px;padding:0}
+.size i{display:block;background:#1d1a2b;border-radius:50%}
+input[type=text]{font:inherit;font-weight:700;border:3px solid var(--ink);border-radius:12px;padding:9px 12px;background:#fff;color:#1d1a2b;width:100%;max-width:220px}
+.msg{min-height:20px;font-size:14px;font-weight:700}
+h2{font-size:26px;margin:0 0 14px}
+.hero{margin-bottom:34px;display:none}
+.hero.show{display:block}
+.hero .box{background:var(--sun);color:#1d1a2b;display:flex;gap:16px;flex-wrap:wrap;align-items:center;transform:rotate(-1deg)}
+.hero img{width:min(100%,360px);border:3px solid #1d1a2b;border-radius:10px;background:#fff}
+.hero .txt{flex:1;min-width:200px}
+.badge{display:inline-block;background:var(--violet);color:#fff;border:2px solid #1d1a2b;border-radius:99px;padding:3px 10px;font-size:12px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:20px}
+.card{padding:12px;display:flex;flex-direction:column;gap:10px}
+.card:nth-child(3n+1){transform:rotate(-1deg)}.card:nth-child(3n+2){transform:rotate(1deg)}
+.card img{width:100%;aspect-ratio:4/3;border:3px solid var(--ink);border-radius:10px;background:#fff;display:block}
+.meta{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:14px}
+.who{font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ago{opacity:.7;font-size:12px}
+.heart{display:flex;align-items:center;gap:6px;border:3px solid var(--ink);background:var(--card);color:var(--ink);border-radius:99px;padding:5px 12px;font:inherit;font-weight:700;cursor:pointer}
+.heart.on{background:var(--coral);color:#fff}
+.heart:active{transform:scale(.9)}
+.del{background:none;border:0;cursor:pointer;font-size:12px;color:var(--ink);text-decoration:underline;padding:0}
+.empty{text-align:center;padding:30px;font-weight:700}
+footer{text-align:center;margin-top:40px;font-size:13px;opacity:.8}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <h1>Scribble Wall</h1>
+  <p class="sub">Draw a quick doodle, leave it on the wall, and send some love to strangers' drawings. No login. No account. Just fun.</p>
+</header>
+
+<section class="hero" id="hero"><h2>Fresh from the maker</h2><div class="box" id="heroBox"></div></section>
+
+<section class="studio">
+  <div class="box canvas-box"><canvas id="cv" width="480" height="360"></canvas></div>
+  <div class="box tools">
+    <div class="row"><span class="lbl">COLOR</span><span id="sws" class="row"></span></div>
+    <div class="row"><span class="lbl">BRUSH</span>
+      <button class="btn size on" data-s="3" title="Thin"><i style="width:4px;height:4px"></i></button>
+      <button class="btn size" data-s="8" title="Medium"><i style="width:10px;height:10px"></i></button>
+      <button class="btn size" data-s="18" title="Fat"><i style="width:20px;height:20px"></i></button>
+      <button class="btn" id="eraser">Eraser</button>
+    </div>
+    <div class="row"><button class="btn" id="undo">Undo</button><button class="btn" id="clear">Clear</button></div>
+    <div class="row"><span class="lbl">YOUR NAME (optional)</span><input type="text" id="nick" maxlength="16" placeholder="stranger"></div>
+    <div class="row"><button class="btn big" id="post">Post to wall!</button></div>
+    <div class="msg" id="msg"></div>
+  </div>
+</section>
+
+<section>
+  <h2>The Wall</h2>
+  <div class="grid" id="grid"></div>
+  <div class="empty" id="empty">The wall is empty... be the first to draw!</div>
+</section>
+<footer>made for fun &middot; be kind, keep it friendly</footer>
+</div>
+
+<script>
+const COLORS=["#1d1a2b","#ff5a5f","#ff9f1c","#ffd23f","#2ec4b6","#3a86ff","#7b5cff","#ff7eb6","#8d5524","#ffffff"];
+const cv=document.getElementById("cv"),ctx=cv.getContext("2d",{willReadFrequently:true});
+let color=COLORS[0],size=3,erase=false,down=false,last=null,hist=[],dirty=false;
+function blank(){ctx.fillStyle="#fff";ctx.fillRect(0,0,cv.width,cv.height)}
+blank();
+const sws=document.getElementById("sws");
+COLORS.forEach((c,i)=>{const b=document.createElement("button");b.className="sw"+(i===0?" on":"");b.style.background=c;b.setAttribute("aria-label","color "+c);
+  b.onclick=()=>{color=c;erase=false;document.getElementById("eraser").classList.remove("on");sws.querySelectorAll(".sw").forEach(x=>x.classList.toggle("on",x===b))};sws.appendChild(b)});
+document.querySelectorAll(".size").forEach(b=>b.onclick=()=>{size=+b.dataset.s;document.querySelectorAll(".size").forEach(x=>x.classList.toggle("on",x===b))});
+document.getElementById("eraser").onclick=e=>{erase=!erase;e.target.classList.toggle("on",erase)};
+function pos(e){const r=cv.getBoundingClientRect();return{x:(e.clientX-r.left)*cv.width/r.width,y:(e.clientY-r.top)*cv.height/r.height}}
+function stroke(a,b){ctx.strokeStyle=erase?"#fff":color;ctx.fillStyle=ctx.strokeStyle;ctx.lineWidth=erase?size*2:size;ctx.lineCap="round";ctx.lineJoin="round";
+  ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke()}
+cv.addEventListener("pointerdown",e=>{e.preventDefault();cv.setPointerCapture(e.pointerId);
+  hist.push(ctx.getImageData(0,0,cv.width,cv.height));if(hist.length>25)hist.shift();
+  down=true;dirty=true;last=pos(e);stroke(last,{x:last.x+.01,y:last.y})});
+cv.addEventListener("pointermove",e=>{if(!down)return;const p=pos(e);stroke(last,p);last=p});
+["pointerup","pointercancel","pointerleave"].forEach(t=>cv.addEventListener(t,()=>{down=false}));
+document.getElementById("undo").onclick=()=>{const h=hist.pop();if(h)ctx.putImageData(h,0,0)};
+document.getElementById("clear").onclick=()=>{hist.push(ctx.getImageData(0,0,cv.width,cv.height));blank();dirty=false};
+
+const msg=t=>{document.getElementById("msg").textContent=t};
+let db=null,uid=null,ownerUid=null,isOwner=false,docs=[],loveDocs=[],localOnly=[];
+const MAX_ITEMS=4,MAX_IMG=58000;
+function ago(t){const s=Math.max(1,(Date.now()-t)/1000|0);if(s<60)return "just now";if(s<3600)return (s/60|0)+"m ago";if(s<86400)return (s/3600|0)+"h ago";return (s/86400|0)+"d ago"}
+function el(tag,cls,txt){const n=document.createElement(tag);if(cls)n.className=cls;if(txt!=null)n.textContent=txt;return n}
+const okImg=s=>typeof s==="string"&&/^data:image\/(png|webp|jpeg);base64,[A-Za-z0-9+\/=]+$/.test(s);
+function allItems(){if(!db)return localOnly;const a=[];docs.forEach(d=>(d.items||[]).forEach(it=>a.push({...it,uid:d.id,maker:!!ownerUid&&d.id===ownerUid})));return a.sort((x,y)=>y.at-x.at)}
+function loveMap(){const c={},m=new Set();loveDocs.forEach(d=>(d.ids||[]).forEach(id=>{c[id]=(c[id]||0)+1;if(d.id===uid)m.add(id)}));return{c,m}}
+
+function render(){
+  const all=allItems(),{c:loves,m:mine}=loveMap();
+  const grid=document.getElementById("grid");grid.textContent="";
+  document.getElementById("empty").style.display=all.length?"none":"block";
+  all.forEach(d=>{
+    const card=el("div","box card");
+    const img=el("img");img.alt="drawing by "+d.name;if(okImg(d.img))img.src=d.img;card.appendChild(img);
+    const m=el("div","meta");const l=el("div");l.appendChild(el("div","who",(d.maker?"★ ":"")+String(d.name||"stranger")));l.appendChild(el("div","ago",ago(d.at)));m.appendChild(l);
+    const r=el("div","row");
+    if(db&&uid){const h=el("button","heart"+(mine.has(d.id)?" on":""),"❤ "+(loves[d.id]||0));h.onclick=()=>toggleLove(d.id);r.appendChild(h)}
+    else if(db){r.appendChild(el("span","heart","❤ "+(loves[d.id]||0)))}
+    if(isOwner&&db){const x=el("button","del","delete");x.onclick=()=>removeItem(d);r.appendChild(x)}
+    m.appendChild(r);card.appendChild(m);grid.appendChild(card)});
+  const hero=all.find(d=>d.maker),hb=document.getElementById("heroBox"),hs=document.getElementById("hero");
+  hb.textContent="";hs.classList.toggle("show",!!hero);
+  if(hero){const i=el("img");if(okImg(hero.img))i.src=hero.img;i.alt="drawing by the maker";hb.appendChild(i);
+    const t=el("div","txt");t.appendChild(el("span","badge","MAKER'S DOODLE"));t.appendChild(el("p",null,"I left a drawing for you. Leave yours too!"));hb.appendChild(t)}
+}
+
+async function removeItem(it){
+  const d=docs.find(x=>x.id===it.uid);if(!d)return;
+  try{await db.doc("drawings/"+it.uid).set({items:(d.items||[]).filter(i=>i.id!==it.id)})}catch(e){msg("Couldn't delete that drawing.")}
+}
+async function toggleLove(id){
+  const cur=(loveDocs.find(x=>x.id===uid)||{}).ids||[];
+  const ids=cur.includes(id)?cur.filter(i=>i!==id):[...cur,id].slice(-300);
+  try{await db.doc("loves/"+uid).set({ids})}catch(e){msg("Couldn't add your love. Please try again.")}
+}
+
+function encode(){
+  for(const q of [.6,.4,.25]){const u=cv.toDataURL("image/webp",q);if(!u.startsWith("data:image/webp"))return cv.toDataURL("image/png");if(u.length<=MAX_IMG)return u}
+  return null;
+}
+document.getElementById("post").onclick=async()=>{
+  if(!dirty){msg("Draw something first, then post it!");return}
+  const img=encode();
+  if(!img||img.length>MAX_IMG){msg("That drawing is too big. Try simplifying it.");return}
+  const name=(document.getElementById("nick").value.trim()||"stranger").slice(0,16);
+  const item={id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),img,name,at:Date.now()};
+  const btn=document.getElementById("post");btn.disabled=true;
+  try{
+    if(db){
+      if(!uid){msg("Couldn't start your session, so posting is unavailable.");btn.disabled=false;return}
+      const items=((docs.find(x=>x.id===uid)||{}).items)||[];
+      if(items.length>=MAX_ITEMS){msg("You've used all "+MAX_ITEMS+" of your wall spots.");btn.disabled=false;return}
+      await db.doc("drawings/"+uid).set({items:[...items,item]});
+    }else{localOnly.unshift(item);render()}
+    blank();hist=[];dirty=false;msg("Posted! Your drawing is now on the wall 🎉");
+  }catch(e){msg("Couldn't post. Please try again.")}
+  btn.disabled=false;
+};
+
+(async()=>{
+  try{
+    const u=await claude.use("user");isOwner=(await u?.isOwner())??false;uid=u?await u.id():null;
+    db=await claude.use("db");
+  }catch(e){db=null}
+  if(!db){msg("Preview mode: your drawing will only stay on your screen.");render();return}
+  const t=setTimeout(()=>msg("The wall is taking a moment to load..."),10000);
+  db.collection("drawings").onSnapshot(s=>{clearTimeout(t);docs=s.docs.map(x=>({id:x.id,...x.data()}));render()},()=>{clearTimeout(t);msg("Couldn't load the wall.")});
+  db.collection("loves").onSnapshot(s=>{loveDocs=s.docs.map(x=>({id:x.id,...x.data()}));render()});
+  db.doc("config/owner").onSnapshot(s=>{
+    ownerUid=s.exists?(s.data().uid||null):null;
+    if(isOwner&&uid&&ownerUid!==uid&&!(s.metadata&&s.metadata.fromCache))db.doc("config/owner").set({uid}).catch(()=>{});
+    render();
+  });
+})();
+render();
+</script>
+</body>
+</html>
