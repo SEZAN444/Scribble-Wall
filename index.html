@@ -97,105 +97,243 @@ footer{text-align:center;margin-top:40px;font-size:13px;opacity:.8}
 <footer>made for fun &middot; be kind, keep it friendly</footer>
 </div>
 
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script>
+const firebaseConfig = {
+  apiKey: "AIzaSyDR8Ezo1HhPoGz3K8qbx0TsWap46SSwORA",
+  authDomain: "scribble-wall-2719a.firebaseapp.com",
+  projectId: "scribble-wall-2719a",
+  storageBucket: "scribble-wall-2719a.firebasestorage.app",
+  messagingSenderId: "16095759149",
+  appId: "1:16095759149:web:e86f94df528c8b0faa21a4",
+  measurementId: "G-0GJMD4RKBY"
+};
+
 const COLORS=["#1d1a2b","#ff5a5f","#ff9f1c","#ffd23f","#2ec4b6","#3a86ff","#7b5cff","#ff7eb6","#8d5524","#ffffff"];
 const cv=document.getElementById("cv"),ctx=cv.getContext("2d",{willReadFrequently:true});
 let color=COLORS[0],size=3,erase=false,down=false,last=null,hist=[],dirty=false;
 function blank(){ctx.fillStyle="#fff";ctx.fillRect(0,0,cv.width,cv.height)}
 blank();
+
 const sws=document.getElementById("sws");
-COLORS.forEach((c,i)=>{const b=document.createElement("button");b.className="sw"+(i===0?" on":"");b.style.background=c;b.setAttribute("aria-label","color "+c);
-  b.onclick=()=>{color=c;erase=false;document.getElementById("eraser").classList.remove("on");sws.querySelectorAll(".sw").forEach(x=>x.classList.toggle("on",x===b))};sws.appendChild(b)});
-document.querySelectorAll(".size").forEach(b=>b.onclick=()=>{size=+b.dataset.s;document.querySelectorAll(".size").forEach(x=>x.classList.toggle("on",x===b))});
-document.getElementById("eraser").onclick=e=>{erase=!erase;e.target.classList.toggle("on",erase)};
-function pos(e){const r=cv.getBoundingClientRect();return{x:(e.clientX-r.left)*cv.width/r.width,y:(e.clientY-r.top)*cv.height/r.height}}
-function stroke(a,b){ctx.strokeStyle=erase?"#fff":color;ctx.fillStyle=ctx.strokeStyle;ctx.lineWidth=erase?size*2:size;ctx.lineCap="round";ctx.lineJoin="round";
-  ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke()}
-cv.addEventListener("pointerdown",e=>{e.preventDefault();cv.setPointerCapture(e.pointerId);
-  hist.push(ctx.getImageData(0,0,cv.width,cv.height));if(hist.length>25)hist.shift();
-  down=true;dirty=true;last=pos(e);stroke(last,{x:last.x+.01,y:last.y})});
-cv.addEventListener("pointermove",e=>{if(!down)return;const p=pos(e);stroke(last,p);last=p});
+COLORS.forEach((c,i)=>{
+  const b=document.createElement("button");
+  b.className="sw"+(i===0?" on":"");
+  b.style.background=c;
+  b.setAttribute("aria-label","color "+c);
+  b.onclick=()=>{
+    color=c;erase=false;
+    document.getElementById("eraser").classList.remove("on");
+    sws.querySelectorAll(".sw").forEach(x=>x.classList.toggle("on",x===b));
+  };
+  sws.appendChild(b);
+});
+document.querySelectorAll(".size").forEach(b=>b.onclick=()=>{
+  size=+b.dataset.s;
+  document.querySelectorAll(".size").forEach(x=>x.classList.toggle("on",x===b));
+});
+document.getElementById("eraser").onclick=e=>{
+  erase=!erase;
+  e.target.classList.toggle("on",erase);
+};
+function pos(e){
+  const r=cv.getBoundingClientRect();
+  return {x:(e.clientX-r.left)*cv.width/r.width,y:(e.clientY-r.top)*cv.height/r.height};
+}
+function stroke(a,b){
+  ctx.strokeStyle=erase?"#fff":color;
+  ctx.fillStyle=ctx.strokeStyle;
+  ctx.lineWidth=erase?size*2:size;
+  ctx.lineCap="round";ctx.lineJoin="round";
+  ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();
+}
+cv.addEventListener("pointerdown",e=>{
+  e.preventDefault();cv.setPointerCapture(e.pointerId);
+  hist.push(ctx.getImageData(0,0,cv.width,cv.height));
+  if(hist.length>25)hist.shift();
+  down=true;dirty=true;last=pos(e);stroke(last,{x:last.x+.01,y:last.y});
+});
+cv.addEventListener("pointermove",e=>{
+  if(!down)return;
+  const p=pos(e);stroke(last,p);last=p;
+});
 ["pointerup","pointercancel","pointerleave"].forEach(t=>cv.addEventListener(t,()=>{down=false}));
-document.getElementById("undo").onclick=()=>{const h=hist.pop();if(h)ctx.putImageData(h,0,0)};
-document.getElementById("clear").onclick=()=>{hist.push(ctx.getImageData(0,0,cv.width,cv.height));blank();dirty=false};
+document.getElementById("undo").onclick=()=>{
+  const h=hist.pop();
+  if(h){ctx.putImageData(h,0,0);dirty=true;}
+};
+document.getElementById("clear").onclick=()=>{
+  hist.push(ctx.getImageData(0,0,cv.width,cv.height));blank();dirty=false;
+};
 
 const msg=t=>{document.getElementById("msg").textContent=t};
-let db=null,uid=null,ownerUid=null,isOwner=false,docs=[],loveDocs=[],localOnly=[];
+let db=null,uid=null,docs=[],loveDocs=[];
 const MAX_ITEMS=4,MAX_IMG=58000;
-function ago(t){const s=Math.max(1,(Date.now()-t)/1000|0);if(s<60)return "just now";if(s<3600)return (s/60|0)+"m ago";if(s<86400)return (s/3600|0)+"h ago";return (s/86400|0)+"d ago"}
-function el(tag,cls,txt){const n=document.createElement(tag);if(cls)n.className=cls;if(txt!=null)n.textContent=txt;return n}
+function ago(t){
+  const s=Math.max(1,(Date.now()-t)/1000|0);
+  if(s<60)return "just now";
+  if(s<3600)return (s/60|0)+"m ago";
+  if(s<86400)return (s/3600|0)+"h ago";
+  return (s/86400|0)+"d ago";
+}
+function el(tag,cls,txt){
+  const n=document.createElement(tag);
+  if(cls)n.className=cls;
+  if(txt!=null)n.textContent=txt;
+  return n;
+}
 const okImg=s=>typeof s==="string"&&/^data:image\/(png|webp|jpeg);base64,[A-Za-z0-9+\/=]+$/.test(s);
-function allItems(){if(!db)return localOnly;const a=[];docs.forEach(d=>(d.items||[]).forEach(it=>a.push({...it,uid:d.id,maker:!!ownerUid&&d.id===ownerUid})));return a.sort((x,y)=>y.at-x.at)}
-function loveMap(){const c={},m=new Set();loveDocs.forEach(d=>(d.ids||[]).forEach(id=>{c[id]=(c[id]||0)+1;if(d.id===uid)m.add(id)}));return{c,m}}
+
+function allItems(){
+  const a=[];
+  docs.forEach(d=>(d.items||[]).forEach(it=>a.push({...it,uid:d.id,maker:d.id===uid})));
+  return a.sort((x,y)=>y.at-x.at);
+}
+function loveMap(){
+  const c={},m=new Set();
+  loveDocs.forEach(d=>(d.ids||[]).forEach(id=>{
+    c[id]=(c[id]||0)+1;
+    if(d.id===uid)m.add(id);
+  }));
+  return {c,m};
+}
 
 function render(){
   const all=allItems(),{c:loves,m:mine}=loveMap();
-  const grid=document.getElementById("grid");grid.textContent="";
+  const grid=document.getElementById("grid");
+  grid.textContent="";
   document.getElementById("empty").style.display=all.length?"none":"block";
   all.forEach(d=>{
     const card=el("div","box card");
-    const img=el("img");img.alt="drawing by "+d.name;if(okImg(d.img))img.src=d.img;card.appendChild(img);
-    const m=el("div","meta");const l=el("div");l.appendChild(el("div","who",(d.maker?"★ ":"")+String(d.name||"stranger")));l.appendChild(el("div","ago",ago(d.at)));m.appendChild(l);
+    const img=el("img");
+    img.alt="drawing by "+d.name;
+    if(okImg(d.img))img.src=d.img;
+    card.appendChild(img);
+    const m=el("div","meta"),l=el("div");
+    l.appendChild(el("div","who",(d.maker?"★ ":"")+String(d.name||"stranger")));
+    l.appendChild(el("div","ago",ago(d.at)));
+    m.appendChild(l);
     const r=el("div","row");
-    if(db&&uid){const h=el("button","heart"+(mine.has(d.id)?" on":""),"❤ "+(loves[d.id]||0));h.onclick=()=>toggleLove(d.id);r.appendChild(h)}
-    else if(db){r.appendChild(el("span","heart","❤ "+(loves[d.id]||0)))}
-    if(isOwner&&db){const x=el("button","del","delete");x.onclick=()=>removeItem(d);r.appendChild(x)}
-    m.appendChild(r);card.appendChild(m);grid.appendChild(card)});
+    const h=el("button","heart"+(mine.has(d.id)?" on":""),"❤ "+(loves[d.id]||0));
+    h.onclick=()=>toggleLove(d.id);
+    r.appendChild(h);
+    if(d.uid===uid){
+      const x=el("button","del","delete");
+      x.onclick=()=>removeItem(d);
+      r.appendChild(x);
+    }
+    m.appendChild(r);card.appendChild(m);grid.appendChild(card);
+  });
+
   const hero=all.find(d=>d.maker),hb=document.getElementById("heroBox"),hs=document.getElementById("hero");
   hb.textContent="";hs.classList.toggle("show",!!hero);
-  if(hero){const i=el("img");if(okImg(hero.img))i.src=hero.img;i.alt="drawing by the maker";hb.appendChild(i);
-    const t=el("div","txt");t.appendChild(el("span","badge","MAKER'S DOODLE"));t.appendChild(el("p",null,"I left a drawing for you. Leave yours too!"));hb.appendChild(t)}
+  if(hero){
+    const i=el("img");
+    if(okImg(hero.img))i.src=hero.img;
+    i.alt="drawing by the maker";hb.appendChild(i);
+    const t=el("div","txt");
+    t.appendChild(el("span","badge","YOUR DOODLE"));
+    t.appendChild(el("p",null,"I left a drawing for you. Leave yours too!"));
+    hb.appendChild(t);
+  }
 }
 
 async function removeItem(it){
-  const d=docs.find(x=>x.id===it.uid);if(!d)return;
-  try{await db.doc("drawings/"+it.uid).set({items:(d.items||[]).filter(i=>i.id!==it.id)})}catch(e){msg("Couldn't delete that drawing.")}
+  if(!db||!uid||it.uid!==uid)return;
+  try{
+    await db.collection("drawings").doc(uid).update({
+      items:firebase.firestore.FieldValue.arrayRemove({
+        id:it.id,img:it.img,name:it.name,at:it.at
+      })
+    });
+  }catch(e){
+    // Use a filtered update to avoid arrayRemove object-shape mismatches.
+    try{
+      const ref=db.collection("drawings").doc(uid);
+      await db.runTransaction(async tx=>{
+        const snap=await tx.get(ref);
+        const items=(snap.exists?snap.data().items:[])||[];
+        tx.set(ref,{items:items.filter(x=>x.id!==it.id)});
+      });
+    }catch(err){msg("Couldn't delete that drawing. Please try again.");}
+  }
 }
+
 async function toggleLove(id){
-  const cur=(loveDocs.find(x=>x.id===uid)||{}).ids||[];
-  const ids=cur.includes(id)?cur.filter(i=>i!==id):[...cur,id].slice(-300);
-  try{await db.doc("loves/"+uid).set({ids})}catch(e){msg("Couldn't add your love. Please try again.")}
+  if(!db||!uid)return;
+  const ref=db.collection("loves").doc(uid);
+  try{
+    await db.runTransaction(async tx=>{
+      const snap=await tx.get(ref);
+      const ids=(snap.exists?snap.data().ids:[])||[];
+      const next=ids.includes(id)?ids.filter(i=>i!==id):[...ids,id].slice(-300);
+      tx.set(ref,{ids:next});
+    });
+  }catch(e){msg("Couldn't add your love. Please try again.");}
 }
 
 function encode(){
-  for(const q of [.6,.4,.25]){const u=cv.toDataURL("image/webp",q);if(!u.startsWith("data:image/webp"))return cv.toDataURL("image/png");if(u.length<=MAX_IMG)return u}
+  for(const q of [.6,.4,.25]){
+    const u=cv.toDataURL("image/webp",q);
+    if(!u.startsWith("data:image/webp"))return cv.toDataURL("image/png");
+    if(u.length<=MAX_IMG)return u;
+  }
   return null;
 }
+
 document.getElementById("post").onclick=async()=>{
-  if(!dirty){msg("Draw something first, then post it!");return}
+  if(!dirty){msg("Draw something first, then post it!");return;}
   const img=encode();
-  if(!img||img.length>MAX_IMG){msg("That drawing is too big. Try simplifying it.");return}
+  if(!img||img.length>MAX_IMG){msg("That drawing is too big. Try simplifying it.");return;}
+  if(!db||!uid){msg("Connecting to the wall. Please wait a moment and try again.");return;}
   const name=(document.getElementById("nick").value.trim()||"stranger").slice(0,16);
   const item={id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),img,name,at:Date.now()};
-  const btn=document.getElementById("post");btn.disabled=true;
+  const btn=document.getElementById("post");
+  btn.disabled=true;
   try{
-    if(db){
-      if(!uid){msg("Couldn't start your session, so posting is unavailable.");btn.disabled=false;return}
-      const items=((docs.find(x=>x.id===uid)||{}).items)||[];
-      if(items.length>=MAX_ITEMS){msg("You've used all "+MAX_ITEMS+" of your wall spots.");btn.disabled=false;return}
-      await db.doc("drawings/"+uid).set({items:[...items,item]});
-    }else{localOnly.unshift(item);render()}
-    blank();hist=[];dirty=false;msg("Posted! Your drawing is now on the wall 🎉");
-  }catch(e){msg("Couldn't post. Please try again.")}
+    const ref=db.collection("drawings").doc(uid);
+    await db.runTransaction(async tx=>{
+      const snap=await tx.get(ref);
+      const items=(snap.exists?snap.data().items:[])||[];
+      if(items.length>=MAX_ITEMS)throw new Error("WALL_LIMIT");
+      tx.set(ref,{items:[...items,item]});
+    });
+    blank();hist=[];dirty=false;
+    msg("Posted! Your drawing is now on the wall 🎉");
+  }catch(e){
+    msg(e.message==="WALL_LIMIT"?"You've used all "+MAX_ITEMS+" of your wall spots.":"Couldn't post. Check your Firebase setup and try again.");
+  }
   btn.disabled=false;
 };
 
-(async()=>{
+async function startWall(){
   try{
-    const u=await claude.use("user");isOwner=(await u?.isOwner())??false;uid=u?await u.id():null;
-    db=await claude.use("db");
-  }catch(e){db=null}
-  if(!db){msg("Preview mode: your drawing will only stay on your screen.");render();return}
-  const t=setTimeout(()=>msg("The wall is taking a moment to load..."),10000);
-  db.collection("drawings").onSnapshot(s=>{clearTimeout(t);docs=s.docs.map(x=>({id:x.id,...x.data()}));render()},()=>{clearTimeout(t);msg("Couldn't load the wall.")});
-  db.collection("loves").onSnapshot(s=>{loveDocs=s.docs.map(x=>({id:x.id,...x.data()}));render()});
-  db.doc("config/owner").onSnapshot(s=>{
-    ownerUid=s.exists?(s.data().uid||null):null;
-    if(isOwner&&uid&&ownerUid!==uid&&!(s.metadata&&s.metadata.fromCache))db.doc("config/owner").set({uid}).catch(()=>{});
-    render();
-  });
-})();
+    if(!firebase.apps.length)firebase.initializeApp(firebaseConfig);
+    db=firebase.firestore();
+    const result=await firebase.auth().signInAnonymously();
+    uid=result.user.uid;
+
+    db.collection("drawings").onSnapshot(s=>{
+      docs=s.docs.map(x=>({id:x.id,...x.data()}));
+      render();
+    },e=>msg("Couldn't load drawings. Check Firestore security rules."));
+
+    db.collection("loves").onSnapshot(s=>{
+      loveDocs=s.docs.map(x=>({id:x.id,...x.data()}));
+      render();
+    },e=>msg("Couldn't load hearts. Check Firestore security rules."));
+
+    msg("Connected! Draw something and post it.");
+  }catch(e){
+    console.error(e);
+    msg("Firebase connection failed. Check Anonymous Authentication and Firestore setup.");
+  }
+}
+startWall();
 render();
+
 </script>
 </body>
 </html>
